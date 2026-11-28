@@ -9,34 +9,37 @@ GlobalRole = Literal["admin", "user"]
 DefaultRole = Literal["programmer", "artist", "sound", "designer", "qa", "lead"]
 
 class UserBase(SQLModel):
-    username: str = Field(max_length=50)
-    email: str = Field(max_length=255)
-    password_hash: str = Field(max_length=255)
+    username: str = Field(max_length=50, unique=True)
+    email: str = Field(max_length=255, unique=True)
     full_name: str = Field(max_length=100)
     avatar_url: Optional[str] = Field(default=None, max_length=500)
     telegram_id: Optional[int] = Field(default=None, unique=True, index=True)
     
-    global_role: GlobalRole = Field(
-        default="user", 
-        sa_column=Column(String(20), nullable=False)
-    )
-    default_role: Optional[DefaultRole] = Field(
-        default=None, 
-        sa_column=Column(String(30), nullable=True)
-    )
+    global_role: str = Field(default="user", sa_column=Column(String(20), nullable=False))
+    default_role: Optional[str] = Field(default=None, sa_column=Column(String(30), nullable=True))
 
 class User(UserBase, table=True):
     __tablename__ = "users"
     id: Optional[int] = Field(default=None, primary_key=True)
+    password_hash: str = Field(max_length=255) # Пароль храним только в таблице
     created_at: Optional[datetime] = Field(
         default=None, 
         sa_column=Column(DateTime, server_default=text("CURRENT_TIMESTAMP"))
     )
 
+class UserRegister(SQLModel):
+    """Схема для HTML-формы регистрации (принимает чистый пароль)"""
+    username: str
+    email: str
+    full_name: str
+    password: str 
+
 class UserCreate(UserBase):
-    pass
+    """Схема для создания пользователя через API (принимает хэш)"""
+    password_hash: str 
 
 class UserUpdate(SQLModel):
+    """Схема для частичного обновления пользователя (PUT/PATCH)"""
     username: Optional[str] = None
     email: Optional[str] = None
     full_name: Optional[str] = None
@@ -195,7 +198,12 @@ class FilesCreate(SQLModel):
 
 class Session(SQLModel, table=True):
     __tablename__ = "sessions"
-    id: str = Field(primary_key=True, max_length=255)
-    user_id: int = Field(foreign_key="users.id", ondelete="CASCADE")
-    created_at: Optional[datetime] = Field(default=None, sa_column=Column(DateTime, server_default=text("CURRENT_TIMESTAMP")))
-    expires_at: datetime
+    id: str = Field(primary_key=True, max_length=64)
+    user_id: int = Field(foreign_key="users.id")
+    theme: str = "light"
+    language: str = "ru"
+    created_at: Optional[datetime] = Field(
+        default=None,
+        sa_column=Column(DateTime, server_default=text("CURRENT_TIMESTAMP")),
+    )
+    expires_at: datetime = Field(sa_column=Column(DateTime, nullable=False))

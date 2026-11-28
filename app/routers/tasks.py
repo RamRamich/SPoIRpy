@@ -10,13 +10,13 @@ from app.routers.auth import get_current_user
 
 router = APIRouter(prefix="/tasks", tags=["Tasks"])
 
-@router.post("/")
+@router.post("/", response_model=Task, status_code=status.HTTP_201_CREATED)
 def create_task(
     task_in: TaskCreate, 
-    current_user_id: int = Depends(get_current_user), # <-- МАГИЯ
-    session: Session = Depends(get_session)
+    session: Session = Depends(get_session),
+    current_user_id: int = Depends(get_current_user) # <-- ДОБАВЛЯЕМ
 ):
-    # Теперь ты знаешь, кто именно создает задачу, и можешь записать это в creator_id
+    # Заменяем creator_id на того, кто реально делает запрос
     task_in.creator_id = current_user_id 
     return crud.create_task(session=session, task_in=task_in)
 

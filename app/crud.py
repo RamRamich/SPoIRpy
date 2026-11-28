@@ -1,8 +1,10 @@
 # app/crud.py
+from app.security import hash_password  
+import os
 from typing import Optional, List
 from sqlmodel import Session, select
 from app.models import (
-    User, UserCreate, UserUpdate,
+    User, UserCreate, UserRegister, UserUpdate,
     Task, TaskCreate, TaskUpdate,
     Project, ProjectCreate, ProjectUpdate,
     ProjectMembers, ProjectMembersCreate,
@@ -22,8 +24,38 @@ def create_user(session: Session, user_in: UserCreate) -> User:
     session.refresh(db_user)
     return db_user
 
+def create_user_from_telegram(session: Session, telegram_id: int, first_name: str, username: Optional[str] = None) -> User:
+    user_in = UserCreate(
+        username=username or f"tg_{telegram_id}",
+        email=f"tg_{telegram_id}@telegram.local",
+        password_hash="telegram_auth",
+        full_name=first_name,
+        telegram_id=telegram_id
+    )
+    return create_user(session=session, user_in=user_in)
+
+def create_user_with_password(session: Session, user_data: UserRegister) -> User:
+    """Создает пользователя, хэшируя пароль"""
+    password_hash = hash_password(user_data.password)
+    db_user = User(
+        username=user_data.username,
+        email=user_data.email,
+        full_name=user_data.full_name,
+        password_hash=password_hash
+    )
+    session.add(db_user)
+    session.commit()
+    session.refresh(db_user)
+    return db_user
+
 def get_user(session: Session, user_id: int) -> Optional[User]:
     return session.get(User, user_id)
+
+def get_user_by_username(session: Session, username: str) -> Optional[User]:
+    return session.exec(select(User).where(User.username == username)).first()
+
+def get_user_by_telegram_id(session: Session, telegram_id: int) -> Optional[User]:
+    return session.exec(select(User).where(User.telegram_id == telegram_id)).first()
 
 def get_users(session: Session, project_id: Optional[int] = None, skip: int = 0, limit: int = 100) -> List[User]:
     statement = select(User)
@@ -242,25 +274,24 @@ def delete_files(session: Session, files_id: int) -> bool:
 
 # Сессии
 
-
-def create_session(session: Session, token: str, user_id: int, expires_at: datetime) -> DBSession:
-    """Создает запись о новой сессии в БД"""
+def create_session(
+    session: Session, token: str, user_id: int, expires_at: datetime,
+    theme: str = "light", language: str = "ru",
+) -> DBSession:
     db_session = DBSession(
-        id=token,
-        user_id=user_id,
-        expires_at=expires_at
+        id=token, user_id=user_id, expires_at=expires_at, theme=theme, language=language
     )
     session.add(db_session)
     session.commit()
     session.refresh(db_session)
     return db_session
 
+
 def get_session_by_id(session: Session, token: str) -> Optional[DBSession]:
-    """Ищет сессию по токену (ID)"""
     return session.get(DBSession, token)
 
+
 def delete_session(session: Session, token: str) -> bool:
-    """Удаляет сессию (используется при логауте или истечении срока)"""
     db_session = session.get(DBSession, token)
     if not db_session:
         return False
@@ -268,22 +299,37 @@ def delete_session(session: Session, token: str) -> bool:
     session.commit()
     return True
 
-# ПОЛЬЗОВАТЕЛИ (Telegram)
 
-def get_user_by_telegram_id(session: Session, telegram_id: int) -> Optional[User]:
-    """Ищет пользователя по его ID в Telegram"""
-    statement = select(User).where(User.telegram_id == telegram_id)
-    return session.exec(statement).first()
+def update_session_prefs(session: Session, token: str, theme: str, language: str) -> Optional[DBSession]:
+    db_session = session.get(DBSession, token)
+    if not db_session:
+        return None
+    db_session.theme = theme
+    db_session.language = language
+    session.add(db_session)
+    session.commit()
+    session.refresh(db_session)
+    return db_session
 
-def create_user_from_telegram(session: Session, telegram_id: int, first_name: str, username: Optional[str] = None, photo_url: Optional[str] = None) -> User:
-    """Создает нового пользователя на основе данных из Telegram"""
-    # Генерируем заглушки для обязательных полей
-    user_in = UserCreate(
-        username=username or f"tg_{telegram_id}",  # Если нет username, делаем из ID
-        email=f"tg_{telegram_id}@telegram.local",  # Заглушка для email
-        password_hash="telegram_auth_no_password", # Пароль не нужен
-        full_name=first_name,
-        avatar_url=photo_url,
-        telegram_id=telegram_id
-    )
-    return create_user(session=session, user_in=user_in)
+
+def delete_expired_sessions(session: Session) -> int:
+    expired = session.exec(select(DBSession).where(DBSession.expires_at < datetime.utcnow())).all()
+    for item in expired:
+        session.delete(item)
+    session.commit()
+    return len(expired)
+
+
+def user_has_project_access(session: Session, project_id: int, user_id: int) -> bool:
+    """Владелец проекта или его участник."""
+    project = session.get(Project, project_id)
+    if not project:
+        return False
+    if project.owner_id == user_id:
+        return True
+    member = session.exec(
+        select(ProjectMembers).where(
+            ProjectMembers.project_id == project_id, ProjectMembers.user_id == user_id
+        )
+    ).first()
+    return member is not None
