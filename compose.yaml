@@ -18,6 +18,7 @@ services:
       - ./app:/app/app
       - ./templates:/app/templates
       - ./static:/app/static
+      - ./files:/app/files
 
   db:
     image: mysql:8.4

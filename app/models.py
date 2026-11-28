@@ -14,6 +14,7 @@ class UserBase(SQLModel):
     password_hash: str = Field(max_length=255)
     full_name: str = Field(max_length=100)
     avatar_url: Optional[str] = Field(default=None, max_length=500)
+    telegram_id: Optional[int] = Field(default=None, unique=True, index=True)
     
     global_role: GlobalRole = Field(
         default="user", 
@@ -127,7 +128,7 @@ class ProjectMembersCreate(SQLModel):
     role: str
 
 # 5. ИСПОЛНИТЕЛИ ЗАДАЧ (task_assignees)
-class TaskAssignees(SQLModel, table=True):
+class TaskAssigners(SQLModel, table=True):
     __tablename__ = "task_assignees"
     id: Optional[int] = Field(default=None, primary_key=True)
     task_id: int = Field(foreign_key="tasks.id")
@@ -138,7 +139,7 @@ class TaskAssignees(SQLModel, table=True):
         sa_column=Column(DateTime, server_default=text("CURRENT_TIMESTAMP"))
     )
 
-class TaskAssigneesCreate(SQLModel):
+class TaskAssignersCreate(SQLModel):
     task_id: int
     user_id: int
     role_in_task: Optional[str] = None
@@ -189,3 +190,12 @@ class FilesCreate(SQLModel):
     file_path: str
     mime_type: Optional[str] = None
     file_size: Optional[int] = None
+
+# 9. Сессии
+
+class Session(SQLModel, table=True):
+    __tablename__ = "sessions"
+    id: str = Field(primary_key=True, max_length=255)
+    user_id: int = Field(foreign_key="users.id", ondelete="CASCADE")
+    created_at: Optional[datetime] = Field(default=None, sa_column=Column(DateTime, server_default=text("CURRENT_TIMESTAMP")))
+    expires_at: datetime

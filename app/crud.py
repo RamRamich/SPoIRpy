@@ -6,11 +6,12 @@ from app.models import (
     Task, TaskCreate, TaskUpdate,
     Project, ProjectCreate, ProjectUpdate,
     ProjectMembers, ProjectMembersCreate,
-    TaskAssignees, TaskAssigneesCreate,
+    TaskAssigners, TaskAssignersCreate,
     TaskRoles, TaskRolesCreate,
     TaskRelations, TaskRelationsCreate,
-    Files, FilesCreate
+    Files, FilesCreate, Session as DBSession
 )
+from datetime import datetime, timezone
 
 # ПОЛЬЗОВАТЕЛИ
 
@@ -27,7 +28,6 @@ def get_user(session: Session, user_id: int) -> Optional[User]:
 def get_users(session: Session, project_id: Optional[int] = None, skip: int = 0, limit: int = 100) -> List[User]:
     statement = select(User)
     if project_id is not None:
-        # ИСПРАВЛЕНО: используем JOIN, чтобы связать User и ProjectMembers
         statement = statement.join(ProjectMembers, User.id == ProjectMembers.user_id).where(ProjectMembers.project_id == project_id)
     
     statement = statement.offset(skip).limit(limit)
@@ -97,7 +97,7 @@ def delete_task(session: Session, task_id: int) -> bool:
 
 # ПРОЕКТЫ
 
-def project_create(session: Session, project_in: ProjectCreate) -> Project:
+def create_project(session: Session, project_in: ProjectCreate) -> Project:
     db_project = Project.model_validate(project_in)
     session.add(db_project)
     session.commit()
@@ -107,12 +107,14 @@ def project_create(session: Session, project_in: ProjectCreate) -> Project:
 def get_project(session: Session, project_id: int) -> Optional[Project]:
     return session.get(Project, project_id)
 
-def get_projects(session: Session, skip: int = 0, limit: int = 100) -> List[Project]:
+def get_projects(session: Session, skip: int = 0, limit: int = 100, user_id: int = 0) -> List[Project]:
+    if user_id:
+        statement = select(Project).join(ProjectMembers, Project.id == ProjectMembers.project_id).where(ProjectMembers.user_id == user_id)
+        return session.exec(statement).all()
     statement = select(Project).offset(skip).limit(limit)
     return session.exec(statement).all()
 
 def update_project(session: Session, project_id: int, project_in: ProjectUpdate) -> Optional[Project]:
-    # ИСПРАВЛЕНО: session с маленькой буквы, exclude_unset, правильный тип возврата
     db_project = session.get(Project, project_id)
     if not db_project:
         return None
@@ -149,17 +151,17 @@ def get_project_members(session: Session, project_id: Optional[int] = None) -> L
 
 # ИСПОЛНИТЕЛИ ЗАДАЧ
 
-def create_task_assignes(session: Session, task_assignes_in: TaskAssigneesCreate) -> TaskAssignees:
-    db_TaskAssignees = TaskAssignees.model_validate(task_assignes_in)
-    session.add(db_TaskAssignees)
+def create_task_assignes(session: Session, task_assignes_in: TaskAssignersCreate) -> TaskAssigners:
+    db_TaskAssigners = TaskAssigners.model_validate(task_assignes_in)
+    session.add(db_TaskAssigners)
     session.commit()
-    session.refresh(db_TaskAssignees)
-    return db_TaskAssignees
+    session.refresh(db_TaskAssigners)
+    return db_TaskAssigners
 
-def get_task_assignes(session: Session, task_id: Optional[int] = None) -> List[TaskAssignees]:
-    statement = select(TaskAssignees)
+def get_task_assignes(session: Session, task_id: Optional[int] = None) -> List[TaskAssigners]:
+    statement = select(TaskAssigners)
     if task_id is not None:
-        statement = statement.where(TaskAssignees.task_id == task_id)
+        statement = statement.where(TaskAssigners.task_id == task_id)
     return session.exec(statement).all()
 
 # РОЛИ, КОТОРЫЕ ЗАТРАГИВАЕТ ЗАДАЧА
@@ -181,7 +183,6 @@ def get_task_roles(session: Session, task_id: Optional[int] = None) -> List[Task
 # СВЯЗИ МЕЖДУ ЗАДАЧАМИ
 
 def create_task_relations(session: Session, task_relations_in: TaskRelationsCreate) -> TaskRelations:
-    # ИСПРАВЛЕНО: TaskRelations.model_validate, а не TaskRoles
     db_TaskRelations = TaskRelations.model_validate(task_relations_in)
     session.add(db_TaskRelations)
     session.commit()
@@ -208,3 +209,81 @@ def get_task_files(session: Session, task_id: Optional[int] = None) -> List[File
     if task_id is not None:
         statement = statement.where(Files.task_id == task_id)
     return session.exec(statement).all()
+
+def get_file(session: Session, file_id: Optional[int]) -> Files:
+    statement = select(Files).where(Files.id==file_id)
+    return session.exec(statement).first()
+
+def get_files(session: Session, skip: int = 0, limit: int = 100) -> List[Files]:
+    statement = select(Files).where().offset(skip).limit(limit)
+    return session.exec(statement).all()
+
+def delete_files(session: Session, files_id: int) -> bool:
+    db_file = session.get(Files, files_id)
+    if not db_file:
+        return False
+    
+    file_path = db_file.file_path
+    
+    session.delete(db_file)
+    session.commit()
+    
+    statement = select(Files).where(Files.file_path == file_path)
+    other_files = session.exec(statement).all()
+    
+    if not other_files:
+        try:
+            if os.path.exists(file_path):
+                os.remove(file_path)
+        except Exception as e:
+            print(f"Ошибка при удалении файла {file_path}: {e}")
+            
+    return True
+
+# Сессии
+
+
+def create_session(session: Session, token: str, user_id: int, expires_at: datetime) -> DBSession:
+    """Создает запись о новой сессии в БД"""
+    db_session = DBSession(
+        id=token,
+        user_id=user_id,
+        expires_at=expires_at
+    )
+    session.add(db_session)
+    session.commit()
+    session.refresh(db_session)
+    return db_session
+
+def get_session_by_id(session: Session, token: str) -> Optional[DBSession]:
+    """Ищет сессию по токену (ID)"""
+    return session.get(DBSession, token)
+
+def delete_session(session: Session, token: str) -> bool:
+    """Удаляет сессию (используется при логауте или истечении срока)"""
+    db_session = session.get(DBSession, token)
+    if not db_session:
+        return False
+    session.delete(db_session)
+    session.commit()
+    return True
+
+# ПОЛЬЗОВАТЕЛИ (Telegram)
+
+def get_user_by_telegram_id(session: Session, telegram_id: int) -> Optional[User]:
+    """Ищет пользователя по его ID в Telegram"""
+    statement = select(User).where(User.telegram_id == telegram_id)
+    return session.exec(statement).first()
+
+def create_user_from_telegram(session: Session, telegram_id: int, first_name: str, username: Optional[str] = None, photo_url: Optional[str] = None) -> User:
+    """Создает нового пользователя на основе данных из Telegram"""
+    # Генерируем заглушки для обязательных полей
+    user_in = UserCreate(
+        username=username or f"tg_{telegram_id}",  # Если нет username, делаем из ID
+        email=f"tg_{telegram_id}@telegram.local",  # Заглушка для email
+        password_hash="telegram_auth_no_password", # Пароль не нужен
+        full_name=first_name,
+        avatar_url=photo_url,
+        telegram_id=telegram_id
+    )
+    return create_user(session=session, user_in=user_in)

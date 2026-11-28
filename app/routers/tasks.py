@@ -6,17 +6,18 @@ from typing import List, Optional
 from app.db import get_session
 from app import crud
 from app.models import Task, TaskCreate, TaskUpdate
+from app.routers.auth import get_current_user
 
 router = APIRouter(prefix="/tasks", tags=["Tasks"])
 
-@router.post("/", response_model=Task, status_code=status.HTTP_201_CREATED)
+@router.post("/")
 def create_task(
     task_in: TaskCreate, 
+    current_user_id: int = Depends(get_current_user), # <-- МАГИЯ
     session: Session = Depends(get_session)
 ):
-    """
-    Создать новую задачу.
-    """
+    # Теперь ты знаешь, кто именно создает задачу, и можешь записать это в creator_id
+    task_in.creator_id = current_user_id 
     return crud.create_task(session=session, task_in=task_in)
 
 @router.get("/", response_model=List[Task])

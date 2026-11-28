@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS users (
     global_role     VARCHAR(20)     NOT NULL DEFAULT 'user',
     default_role    VARCHAR(30)     DEFAULT NULL,
     created_at      TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    telegram_id BIGINT UNIQUE DEFAULT NULL,
     PRIMARY KEY (id),
     UNIQUE KEY uq_users_username (username),
     UNIQUE KEY uq_users_email (email),
@@ -165,4 +166,16 @@ CREATE TABLE IF NOT EXISTS files (
     CONSTRAINT fk_files_uploaded_by
         FOREIGN KEY (uploaded_by) REFERENCES users(id)
         ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 9. СЕССИЯ
+CREATE TABLE IF NOT EXISTS sessions (
+    id              VARCHAR(64)     NOT NULL, -- Это будет JWT или случайный ID
+    user_id         BIGINT UNSIGNED NOT NULL,
+    created_at      TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    expires_at      TIMESTAMP       NOT NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT fk_sessions_user
+        FOREIGN KEY (user_id) REFERENCES users(id)
+        ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
