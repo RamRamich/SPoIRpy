@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="{{ lang }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ t.app_title }}</title>
+    <link rel="stylesheet" href="/static/css/themes.css">
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body class="theme-{{ theme }}">
+<div class="container">
+    <header class="topbar">
+        <nav>
+            <a href="/">{{ t.nav_home }}</a>
+            {% if user %}
+            <a href="/projects-page">{{ t.nav_projects }}</a>
+            <a href="/auth/logout">{{ t.nav_logout }}</a>
+            {% endif %}
+        </nav>
+
+        {% if user %}
+        <form class="prefs" action="/preferences" method="post">
+            <span class="who">{{ t.hello }}, {{ user.full_name }}</span>
+            <label>{{ t.theme }}
+                <select name="theme">
+                    {% for code in themes %}
+                    <option value="{{ code }}" {{ 'selected' if code == theme }}>{{ t['theme_' ~ code] }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <label>{{ t.language }}
+                <select name="language">
+                    {% for code, name in lang_names.items() %}
+                    <option value="{{ code }}" {{ 'selected' if code == lang }}>{{ name }}</option>
+                    {% endfor %}
+                </select>
+            </label>
+            <button type="submit" class="btn">{{ t.apply }}</button>
+        </form>
+        {% endif %}
+    </header>
+    <hr>
+
+    {% block content %}{% endblock %}
+</div>
+
+<script>window.T = {{ t | tojson }};</script>
+<script src="/static/js/app.js"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

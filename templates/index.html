@@ -1,21 +1,30 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="UTF-8">
-    <title>Приветствие</title>
-    <link rel="stylesheet" href="/static/style.css">
-</head>
-<body>
-    <div class="container">
-        <h1>Привет, {{ name }}!</h1>
-        <p>Сегодня {{ date }}.</p>
+{% extends "base.html" %}
 
-        <h2>Пользователи (из БД)</h2>
-        <ul id="users-list">
-            <li>Загрузка...</li>
-        </ul>
-    </div>
+{% block content %}
+<h1>{{ t.login_title }}</h1>
 
-    <script src="/static/script.js"></script>
-</body>
-</html>
+{% if user %}
+<div class="card">
+    <p>{{ t.already_in }} <strong>{{ user.username }}</strong></p>
+    <a class="btn" href="/projects-page">{{ t.go_projects }}</a>
+</div>
+{% else %}
+<div class="row">
+    <form class="card" action="/auth/login" method="post">
+        <h3>{{ t.login }}</h3>
+        <input name="username" placeholder="{{ t.username }}" required>
+        <input name="password" type="password" placeholder="{{ t.password }}" required>
+        <button class="btn">{{ t.sign_in }}</button>
+    </form>
+
+    <form class="card" action="/auth/register" method="post">
+        <h3>{{ t.register }}</h3>
+        <input name="username" placeholder="{{ t.username }}" required>
+        <input name="email" type="email" placeholder="{{ t.email }}" required>
+        <input name="full_name" placeholder="{{ t.full_name }}" required>
+        <input name="password" type="password" placeholder="{{ t.password }}" required>
+        <button class="btn">{{ t.sign_up }}</button>
+    </form>
+</div>
+{% endif %}
+{% endblock %}

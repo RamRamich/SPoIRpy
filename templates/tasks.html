@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div id="tasks-page" data-project-id="{{ project_id }}">
+    <h1>{{ t.tasks_title }}</h1>
+
+    <form id="create-task-form" class="card">
+        <h3>{{ t.new_task }}</h3>
+        <input id="task-title" placeholder="{{ t.task_title }}" required>
+        <textarea id="task-desc" placeholder="{{ t.description }}"></textarea>
+        <button class="btn">{{ t.add_task }}</button>
+    </form>
+
+    <h3>{{ t.task_list }}</h3>
+    <div id="tasks-list"><p>{{ t.loading }}</p></div>
+
+    <div class="card">
+        <h3>{{ t.upload_title }}</h3>
+        <select id="file-task-select"></select>
+        <div id="drop-zone" class="drop-zone" tabindex="0" role="button">
+            {{ t.drop_hint }}
+            <input type="file" id="file-input" accept=".pdf,application/pdf" hidden>
+        </div>
+        <p id="upload-status" role="status"></p>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/tasks.js"></script>
+{% endblock %}

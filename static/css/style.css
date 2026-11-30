@@ -1,0 +1,72 @@
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    padding: 20px;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    line-height: 1.5;
+    background: var(--bg);
+    color: var(--text);
+}
+
+.container {
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 20px 24px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+
+a { color: var(--accent); }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+hr { border: 0; border-top: 1px solid var(--border); margin: 16px 0; }
+
+/* Шапка */
+.topbar { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between; }
+.topbar nav a { margin-right: 16px; text-decoration: none; }
+.topbar nav a:hover { text-decoration: underline; }
+.who { color: var(--muted); }
+
+.prefs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0; font-size: 0.9em; }
+.prefs label { display: flex; gap: 6px; align-items: center; color: var(--muted); }
+.prefs select { width: auto; margin: 0; padding: 4px 6px; }
+
+/* Формы и кнопки */
+input, textarea, select {
+    width: 100%;
+    margin-bottom: 10px;
+    padding: 8px;
+    font: inherit;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+}
+
+.btn {
+    display: inline-block;
+    padding: 9px 14px;
+    font: inherit;
+    text-decoration: none;
+    cursor: pointer;
+    color: var(--on-accent);
+    background: var(--accent);
+    border: 0;
+    border-radius: 4px;
+}
+.btn:hover { background: var(--accent-hover); }
+
+/* Блоки */
+.card { margin-bottom: 10px; padding: 15px; background: var(--card); border: 1px solid var(--border); border-radius: 6px; }
+.row { display: flex; flex-wrap: wrap; gap: 20px; }
+.row > .card { flex: 1 1 280px; }
+.files { margin: 8px 0 0; padding-left: 18px; }
+
+/* Загрузка файла */
+.drop-zone { padding: 20px; text-align: center; color: var(--muted); cursor: pointer; border: 2px dashed var(--border); border-radius: 6px; }
+.drop-zone.dragover { color: var(--text); background: var(--card); border-color: var(--accent); }
+
+/* Сообщения (смысл дублируется значками ✔/✖ в тексте, а не только цветом) */
+.msg-ok { color: var(--ok); font-weight: 600; }
+.msg-err { color: var(--danger); font-weight: 600; }
