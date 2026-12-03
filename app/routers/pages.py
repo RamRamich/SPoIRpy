@@ -1,5 +1,4 @@
 # app/routers/pages.py
-# ВНИМАНИЕ: это полная замена твоего pages.py (я его не видел) — сверь маршруты.
 from typing import Optional
 from urllib.parse import urlparse
 
@@ -7,10 +6,10 @@ from fastapi import APIRouter, Cookie, Depends, Form, Request
 from fastapi.responses import RedirectResponse
 from sqlmodel import Session
 
-from app import crud
 from app.config import settings
 from app.db import get_session
-from app.i18n import SUPPORTED_LANGS, SUPPORTED_THEMES
+from app.deps import utcnow
+from app.services import session as session_service
 from app.ui import get_ui_context, render
 
 router = APIRouter(tags=["Pages"])
@@ -43,10 +42,9 @@ def save_preferences(
     session: Session = Depends(get_session),
     token: Optional[str] = Cookie(default=None, alias=settings.AUTH_COOKIE_NAME),
 ):
-    if token and theme in SUPPORTED_THEMES and language in SUPPORTED_LANGS:
-        crud.update_session_prefs(session=session, token=token, theme=theme, language=language)
+    if token:
+        session_service.update_prefs(session, token, theme, language)
 
-    # Возвращаем на ту же страницу; берём только путь и query (без внешних адресов)
     back = "/"
     referer = request.headers.get("referer")
     if referer:

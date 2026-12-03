@@ -1,112 +1,162 @@
-// static/js/tasks.js — страница задач проекта (использует T и esc() из app.js)
+// app/static/js/tasks.js
 const projectId = document.getElementById('tasks-page').dataset.projectId;
 
-async function filesHtml(taskId) {
-    const res = await fetch(`/api/files/task/${taskId}`, { credentials: 'include' });
-    if (!res.ok) return '';
-    const files = await res.json();
-    if (!files.length) return '';
-    const items = files.map(f => {
-        const kb = f.file_size ? ` (${Math.max(1, Math.round(f.file_size / 1024))} KB)` : '';
-        return `<li>${esc(f.file_name)}${kb} —
-            <a href="/api/files/download/${f.id}" target="_blank" rel="noopener">${esc(T.open)}</a>,
-            <a href="/api/files/download/${f.id}?download=true">${esc(T.download)}</a></li>`;
-    }).join('');
-    return `<strong>${esc(T.files)}:</strong><ul class="files">${items}</ul>`;
+async function api(url, options = {}) {
+    const res = await fetch(url, { credentials: 'include', ...options });
+    if (res.status === 401) {
+        window.location.href = '/';
+        throw new Error('Unauthorized');
+    }
+    return res;
 }
+
+// ---------- Загрузка ----------
 
 async function loadTasks() {
     const list = document.getElementById('tasks-list');
-    const select = document.getElementById('file-task-select');
-    const res = await fetch(`/api/tasks/?project_id=${projectId}`, { credentials: 'include' });
-
-    if (res.status === 401 || res.status === 403) {
+    const res = await api(`/api/tasks/?project_id=${projectId}`);
+    if (!res.ok) {
         list.innerHTML = `<p class="msg-err">✖ ${esc(T.not_authorized)}</p>`;
         return;
     }
     const tasks = await res.json();
-
-    select.innerHTML = `<option value="">${esc(T.choose_task)}</option>` +
-        tasks.map(t => `<option value="${esc(t.id)}">${esc(t.title)}</option>`).join('');
-
     if (!tasks.length) {
         list.innerHTML = `<p>${esc(T.no_tasks)}</p>`;
         return;
     }
-    const cards = await Promise.all(tasks.map(async t => `
-        <div class="card">
-            <h4>${esc(t.title)}</h4>
+    const html = await Promise.all(tasks.map(renderTask));
+    list.innerHTML = html.join('');
+    bindUploadZones();
+}
+
+async function renderTask(t) {
+    const filesRes = await api(`/api/files/task/${t.id}`);
+    const files = filesRes.ok ? await filesRes.json() : [];
+
+    const filesBlock = files.length ? `
+        <ul class="files">
+            ${files.map(f => `
+                <li>
+                    <a href="/api/files/download/${f.id}" target="_blank">${esc(f.file_name)}</a>
+                    <button class="btn btn-sm btn-danger"
+                            onclick="deleteFile(${f.id})">✖</button>
+                </li>`).join('')}
+        </ul>` : '';
+
+    return `
+        <div class="card task-card" data-task-id="${t.id}">
+            <div class="card-header">
+                <h4>${esc(t.title)}</h4>
+                <button class="btn btn-danger btn-sm"
+                        onclick="deleteTask(${t.id})">Удалить</button>
+            </div>
             <p>${esc(t.description || '')}</p>
             <small>${esc(T.status)}: ${esc(t.status)}</small>
-            ${await filesHtml(t.id)}
-        </div>`));
-    list.innerHTML = cards.join('');
+
+            ${filesBlock}
+
+            <div class="drop-zone" data-task-id="${t.id}" tabindex="0" role="button">
+                ${esc(T.drop_hint)}
+                <input type="file" accept=".pdf,application/pdf" hidden>
+            </div>
+            <p class="upload-status" role="status"></p>
+        </div>`;
+}
+
+// ---------- Действия ----------
+
+async function deleteTask(id) {
+    if (!confirm('Удалить задачу?')) return;
+    const res = await api(`/api/tasks/${id}`, { method: 'DELETE' });
+    if (res.ok || res.status === 204) loadTasks();
+    else alert('Не удалось удалить задачу');
+}
+
+async function deleteFile(id) {
+    if (!confirm('Удалить файл?')) return;
+    const res = await api(`/api/files/${id}`, { method: 'DELETE' });
+    if (res.ok || res.status === 204) loadTasks();
+    else alert('Не удалось удалить файл');
 }
 
 async function createTask(e) {
     e.preventDefault();
-    const res = await fetch('/api/tasks/', {
+    const res = await api('/api/tasks/', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
         body: JSON.stringify({
             title: document.getElementById('task-title').value,
             description: document.getElementById('task-desc').value,
             project_id: parseInt(projectId),
-            creator_id: 0 // сервер подставит ID из сессии
+            creator_id: 0,
+            priority: 'medium',
+            status: 'backlog',
         })
     });
-    if (res.ok) { e.target.reset(); loadTasks(); } else { alert(T.create_error); }
-}
-
-async function uploadFile(file) {
-    const status = document.getElementById('upload-status');
-    const taskId = document.getElementById('file-task-select').value;
-    if (!taskId) { alert(T.pick_task_first); return; }
-    if (!file.name.toLowerCase().endsWith('.pdf')) { alert(T.pdf_only); return; }
-
-    status.className = '';
-    status.textContent = `${T.uploading} ${file.name}…`;
-
-    const formData = new FormData();
-    formData.append('uploaded_file', file);
-    formData.append('task_id', taskId);
-
-    const res = await fetch('/api/files/upload-file', { method: 'POST', body: formData, credentials: 'include' });
     if (res.ok) {
-        status.className = 'msg-ok';
-        status.textContent = `✔ ${T.uploaded}`;
+        e.target.reset();
         loadTasks();
     } else {
         const err = await res.json().catch(() => ({}));
-        status.className = 'msg-err';
-        status.textContent = `✖ ${typeof err.detail === 'string' ? err.detail : T.upload_error}`;
+        alert(typeof err.detail === 'string' ? err.detail : 'Ошибка');
     }
 }
 
-function setupDropZone() {
-    const zone = document.getElementById('drop-zone');
-    const input = document.getElementById('file-input');
+async function uploadFileForTask(taskId, file, statusEl) {
+    if (!file.name.toLowerCase().endsWith('.pdf')) {
+        statusEl.className = 'upload-status msg-err';
+        statusEl.textContent = `✖ ${T.pdf_only}`;
+        return;
+    }
+    statusEl.className = 'upload-status';
+    statusEl.textContent = `${T.uploading} ${file.name}…`;
 
-    zone.addEventListener('click', () => input.click());
-    zone.addEventListener('keydown', e => {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); }
-    });
-    zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
-    zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
-    zone.addEventListener('drop', e => {
-        e.preventDefault();
-        zone.classList.remove('dragover');
-        if (e.dataTransfer.files[0]) uploadFile(e.dataTransfer.files[0]);
-    });
-    input.addEventListener('change', e => {
-        if (e.target.files[0]) uploadFile(e.target.files[0]);
-        e.target.value = '';
+    const fd = new FormData();
+    fd.append('uploaded_file', file);
+    fd.append('task_id', taskId);
+
+    const res = await api('/api/files/upload-file', { method: 'POST', body: fd });
+    if (res.ok) {
+        statusEl.className = 'upload-status msg-ok';
+        statusEl.textContent = `✔ ${T.uploaded}`;
+        // Перерисовать список, чтобы обновить файлы в карточке
+        setTimeout(loadTasks, 600);
+    } else {
+        const err = await res.json().catch(() => ({}));
+        statusEl.className = 'upload-status msg-err';
+        statusEl.textContent = `✖ ${typeof err.detail === 'string' ? err.detail : T.upload_error}`;
+    }
+}
+
+// ---------- Привязка Drop & Drop ----------
+
+function bindUploadZones() {
+    document.querySelectorAll('.drop-zone').forEach(zone => {
+        const taskId = parseInt(zone.dataset.taskId);
+        const input = zone.querySelector('input[type=file]');
+        const statusEl = zone.parentElement.querySelector('.upload-status');
+
+        zone.addEventListener('click', () => input.click());
+        zone.addEventListener('keydown', e => {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); }
+        });
+        zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
+        zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+        zone.addEventListener('drop', e => {
+            e.preventDefault();
+            zone.classList.remove('dragover');
+            if (e.dataTransfer.files[0]) uploadFileForTask(taskId, e.dataTransfer.files[0], statusEl);
+        });
+        input.addEventListener('change', e => {
+            if (e.target.files[0]) uploadFileForTask(taskId, e.target.files[0], statusEl);
+            e.target.value = '';
+        });
     });
 }
+
+// ---------- Инициализация ----------
 
 document.addEventListener('DOMContentLoaded', () => {
     loadTasks();
     document.getElementById('create-task-form').addEventListener('submit', createTask);
-    setupDropZone();
 });

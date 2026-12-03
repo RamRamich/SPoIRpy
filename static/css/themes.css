@@ -1,23 +1,38 @@
-/* Только цвета. Три темы = три набора переменных.
-   Тема для дальтоников: палитра Окабе—Ито (синий/оранжевый), без пары красный/зелёный. */
-:root,
-body.theme-light {
-    --bg: #f3f4f7;  --surface: #ffffff;  --card: #f8f9fb;
-    --text: #1b1f2a;  --muted: #5d6475;  --border: #d5d9e2;
-    --accent: #1558d6;  --accent-hover: #0f43a3;  --on-accent: #ffffff;
-    --ok: #1b7a3a;  --danger: #b3261e;  --focus: #1558d6;
+/* Базовые переменные */
+:root {
+    --bg: #f4f4f9;
+    --card: #ffffff;
+    --text: #222;
+    --accent: #007bff;
+    --border: #ddd;
+    --muted: #666;
 }
 
-body.theme-dark {
-    --bg: #11141b;  --surface: #1a1e28;  --card: #222734;
-    --text: #e6e9f0;  --muted: #98a0b3;  --border: #343b4c;
-    --accent: #6ea0ff;  --accent-hover: #93b8ff;  --on-accent: #0b1220;
-    --ok: #6fd08c;  --danger: #ff8a80;  --focus: #93b8ff;
+.theme-dark {
+    --bg: #1e262f;
+    --card: #2a3441;
+    --text: #d6d4c9;
+    --accent: #e67e22;
+    --border: #415365;
+    --muted: #9d9f97;
 }
 
-body.theme-colorblind {
-    --bg: #f6f5f1;  --surface: #ffffff;  --card: #f4f3ee;
-    --text: #1b1b1b;  --muted: #4f4f4f;  --border: #bdb9ad;
-    --accent: #0072b2;  --accent-hover: #005a8e;  --on-accent: #ffffff;
-    --ok: #0072b2;  --danger: #b34700;  --focus: #e69f00;
+.theme-colorblind {
+    --bg: #fafafa;
+    --card: #ffffff;
+    --text: #000;
+    --accent: #0055cc;       /* синий вместо красного */
+    --border: #444;
+    --muted: #555;
 }
+
+body {
+    background: var(--bg);
+    color: var(--text);
+    transition: background 0.2s, color 0.2s;
+}
+
+.card { background: var(--card); border: 1px solid var(--border); }
+.btn  { background: var(--accent); color: white; }
+.msg-err { color: #dc3545; }
+.msg-ok  { color: #28a745; }

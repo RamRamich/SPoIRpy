@@ -5,3 +5,4 @@ pymysql
 python-multipart
 sqlmodel
 PyJWT
+pydantic-settings

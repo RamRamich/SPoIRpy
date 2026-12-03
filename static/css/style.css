@@ -1,3 +1,12 @@
+.actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.btn-danger   { background: #dc3545; }
+.btn-danger:hover { background: #b02a37; }
+.btn-secondary { background: #6c757d; }
+.btn-secondary:hover { background: #565e64; }
+.btn-sm { padding: 4px 8px; font-size: 0.85em; }
+.card-header { display: flex; justify-content: space-between; align-items: center; }
+.members-panel { margin-top: 12px; padding-top: 12px; border-top: 1px dashed #ccc; }
+
 * { box-sizing: border-box; }
 
 body {
@@ -70,3 +79,25 @@ input, textarea, select {
 /* Сообщения (смысл дублируется значками ✔/✖ в тексте, а не только цветом) */
 .msg-ok { color: var(--ok); font-weight: 600; }
 .msg-err { color: var(--danger); font-weight: 600; }
+
+.task-card { padding: 16px; }
+.task-card .card-header { display: flex; justify-content: space-between; align-items: center; }
+.task-card .files { margin: 8px 0; padding-left: 18px; }
+.task-card .files li { margin-bottom: 4px; }
+
+.drop-zone {
+    margin-top: 10px;
+    padding: 14px;
+    border: 2px dashed var(--border);
+    border-radius: 6px;
+    text-align: center;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 0.9em;
+    transition: background 0.2s, border-color 0.2s;
+}
+.drop-zone:hover,
+.drop-zone:focus-visible { border-color: var(--accent); outline: none; }
+.drop-zone.dragover { border-color: var(--accent); background: rgba(0, 123, 255, 0.08); }
+
+.upload-status { margin-top: 6px; font-size: 0.85em; min-height: 1em; }
